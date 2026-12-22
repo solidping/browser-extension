@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1](https://github.com/solidping/browser-extension/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+- the `sp` quick search looks right in Firefox: no more raw `<match>` tags, the first row always reads "Open the first matching check" (Enter still opens it), every match is listed, and each suggestion shows the check's slug instead of a truncated URL. In both browsers, typing a check's exact slug now opens that check ([#26](https://github.com/solidping/browser-extension/issues/26)) ([5430692](https://github.com/solidping/browser-extension/commit/5430692e46336d83f576757df46fc35a4991f991))
+
 ## [0.4.0](https://github.com/fclairamb/solidping-chrome/compare/v0.3.1...v0.4.0) (2026-12-18)
 
 ### Features
