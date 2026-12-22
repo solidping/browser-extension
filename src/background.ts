@@ -2,7 +2,9 @@
 // notifications on incident changes and answers the "sp" omnibox keyword.
 
 import { SolidPingClient } from "./lib/client.ts";
-import { checkTarget, displayStatus, incidentTitle, isFailing, searchChecks, statusLabel } from "./lib/format.ts";
+import { isFirefox } from "./lib/device.ts";
+import { incidentTitle, isFailing } from "./lib/format.ts";
+import { FIREFOX_DEFAULT, omniboxError, omniboxRows, omniboxUrl } from "./lib/omnibox.ts";
 import { loadSettings, type Settings } from "./lib/settings.ts";
 import { computeBadge, diffIncidents, type State, type Summary } from "./lib/status.ts";
 import type { Check, Incident } from "./lib/types.ts";
@@ -198,35 +200,19 @@ async function checksForOmnibox(): Promise<{ checks: Check[]; dashboardUrl: stri
   return omniboxChecks;
 }
 
-function xml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
+const firefox = isFirefox();
 
-chrome.omnibox.setDefaultSuggestion({ description: "Search SolidPing checks" });
+chrome.omnibox.setDefaultSuggestion({ description: firefox ? FIREFOX_DEFAULT : "Search SolidPing checks" });
 
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   checksForOmnibox()
     .then(({ checks, dashboardUrl }) => {
-      const matches = searchChecks(checks, text).slice(0, 8);
-      chrome.omnibox.setDefaultSuggestion({
-        description: matches.length
-          ? `Open <match>${xml(matches[0].name)}</match> <dim>(${xml(statusLabel(displayStatus(matches[0])))})</dim>`
-          : `No check matches <match>${xml(text)}</match>: search in SolidPing`,
-      });
-      suggest(
-        matches.slice(1).map((check) => ({
-          content: `${dashboardUrl}/checks/${check.uid}`,
-          description: `${xml(check.name)} <dim>${xml(statusLabel(displayStatus(check)))} · ${xml(checkTarget(check))}</dim>`,
-        })),
-      );
+      const rows = omniboxRows(checks, text, dashboardUrl, firefox);
+      chrome.omnibox.setDefaultSuggestion({ description: rows.first });
+      suggest(rows.suggestions);
     })
     .catch((error: Error) => {
-      chrome.omnibox.setDefaultSuggestion({ description: `SolidPing: ${xml(error.message)}` });
+      chrome.omnibox.setDefaultSuggestion({ description: omniboxError(error.message, firefox) });
     });
 });
 
@@ -235,12 +221,7 @@ chrome.omnibox.onInputEntered.addListener((text, disposition) => {
     let url: string;
     try {
       const { checks, dashboardUrl } = await checksForOmnibox();
-      if (text.startsWith(`${dashboardUrl}/`)) {
-        url = text;
-      } else {
-        const first = searchChecks(checks, text)[0];
-        url = first ? `${dashboardUrl}/checks/${first.uid}` : `${dashboardUrl}/checks?q=${encodeURIComponent(text)}`;
-      }
+      url = omniboxUrl(checks, text, dashboardUrl);
     } catch {
       url = chrome.runtime.getURL("options.html");
     }
